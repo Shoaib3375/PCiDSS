@@ -1,0 +1,184 @@
+openapi: 3.1.0
+
+info:
+  title: SecureScope API
+  version: 0.1.0-dev
+  summary: PCI DSS compliance management and security assessment platform.
+  description: |
+    Versioned REST/JSON API served under `/api/v1`.
+
+    Conventions (see docs/api/README.md):
+
+    - Successful responses use `{"data": ..., "meta": {...}}`; `meta` is optional.
+    - Errors use `{"error": {"code", "message", "details", "correlation_id"}}`.
+    - Every response carries an `X-Correlation-ID` header. A client may send one; it
+      is kept only if it is a valid UUID, otherwise the server generates a UUIDv7.
+    - Requests are rate limited per user or client IP (120 per minute), except
+      `GET /health`.
+  license:
+    name: Apache 2.0
+    identifier: Apache-2.0
+
+servers:
+  - url: /api/v1
+    description: Same origin as the web application
+
+tags:
+  - name: Platform
+    description: Platform operations
+
+paths:
+  /health:
+    get:
+      operationId: getSystemHealth
+      summary: Report the readiness of the API and its dependencies
+      description: |
+        Runs the registered health checks (currently PostgreSQL and Redis).
+        Returns 200 when every check passes and 503 when any check fails. Failure
+        details are logged on the server and never returned. This endpoint is not
+        rate limited: the limiter stores its counters in Redis, and a Redis outage
+        must still be reported as 503.
+      tags: [Platform]
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/CorrelationIdRequest'
+      responses:
+        '200':
+          description: Every dependency is available.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/CorrelationId'
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SystemHealthResponse'
+              example:
+                data:
+                  status: pass
+                  checks:
+                    database: pass
+                    redis: pass
+        '503':
+          description: At least one dependency is unavailable.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/CorrelationId'
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SystemHealthResponse'
+              example:
+                data:
+                  status: fail
+                  checks:
+                    database: pass
+                    redis: fail
+        default:
+          description: Unexpected error, in the standard error envelope.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error:
+                  code: server_error
+                  message: An unexpected error occurred.
+                  correlation_id: 0194f1c6-3f3a-7c2b-9e5d-2b6a1c9d8e7f
+
+components:
+  parameters:
+    CorrelationIdRequest:
+      name: X-Correlation-ID
+      in: header
+      required: false
+      description: Optional client-generated correlation ID. Values that are not UUIDs are replaced.
+      schema:
+        type: string
+        format: uuid
+
+  headers:
+    CorrelationId:
+      description: Correlation ID for this request, also written to server logs.
+      schema:
+        type: string
+        format: uuid
+    NoStore:
+      description: Health results must not be cached.
+      schema:
+        type: string
+        example: no-store, private
+
+  schemas:
+    HealthStatus:
+      type: string
+      enum: [pass, fail]
+
+    SystemHealth:
+      type: object
+      required: [status, checks]
+      properties:
+        status:
+          $ref: '#/components/schemas/HealthStatus'
+        checks:
+          type: object
+          description: Result per check, keyed by check name.
+          additionalProperties:
+            $ref: '#/components/schemas/HealthStatus'
+
+    SystemHealthResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          $ref: '#/components/schemas/SystemHealth'
+
+    ErrorCode:
+      type: string
+      description: Machine-readable error code.
+      enum:
+        - validation_failed
+        - unauthenticated
+        - forbidden
+        - not_found
+        - method_not_allowed
+        - too_many_requests
+        - http_error
+        - server_error
+
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          $ref: '#/components/schemas/ErrorCode'
+        message:
+          type: string
+          description: Human-readable message. Fixed per error code; never contains internal details.
+        details:
+          type: object
+          description: Optional details. Validation errors list field messages in `fields`.
+          properties:
+            fields:
+              type: object
+              additionalProperties:
+                type: array
+                items:
+                  type: string
+          additionalProperties: true
+        correlation_id:
+          type: string
+          format: uuid
+
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          $ref: '#/components/schemas/Error'

@@ -1,0 +1,14 @@
+# Normalize text files to LF in the repository and in checkouts on every OS.
+# Shell scripts, Dockerfiles and .env files are used inside Linux containers,
+# where CRLF line endings break them.
+* text=auto eol=lf
+
+*.ico binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.pdf binary
+*.woff binary
+*.woff2 binary

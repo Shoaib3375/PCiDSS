@@ -1,0 +1,6 @@
+# The development image copies only docker/; source code is bind-mounted.
+node_modules
+dist
+coverage
+.eslintcache
+*.log

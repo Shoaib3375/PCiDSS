@@ -1,0 +1,21 @@
+# Environment files contain secrets
+.env
+.env.*
+!.env.example
+
+# Operating systems
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editors (repository root only; apps manage their own)
+/.idea/
+/.vscode/
+*.swp
+
+# Go build output
+/services/scanner-agent/bin/
+
+# Local scratch files
+*.log
+*.tmp
