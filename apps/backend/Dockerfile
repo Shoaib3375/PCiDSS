@@ -6,7 +6,7 @@
 # into the image, no dev dependencies, read-only filesystem) is part of the
 # deployment milestone; see ROADMAP.md.
 
-FROM php:8.4-fpm-alpine AS base
+FROM php:8.6-fpm-alpine AS base
 
 COPY --from=mlocati/php-extension-installer:2 /usr/bin/install-php-extensions /usr/local/bin/
 
