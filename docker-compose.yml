@@ -162,7 +162,7 @@ services:
     restart: unless-stopped
 
   redis:
-    image: redis:8.6-alpine
+    image: redis:8.12-alpine
     command: ["redis-server", "--requirepass", "${REDIS_PASSWORD}"]
     environment:
       # Lets redis-cli (health check, manual debugging) authenticate without -a.
